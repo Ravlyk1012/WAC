@@ -12,5 +12,6 @@
     "status":"living",
     "controversial":false,
     "wikipedia_ja":"https://ja.wikipedia.org/wiki/%E5%8D%97%E3%82%B9%E3%83%A9%E3%83%B4%E8%AA%9E%E7%BE%A4",
-    "wikipedia_en":"https://en.wikipedia.org/wiki/South_Slavic_languages"
+    "wikipedia_en":"https://en.wikipedia.org/wiki/South_Slavic_languages",
+    "view_center":true
 }
