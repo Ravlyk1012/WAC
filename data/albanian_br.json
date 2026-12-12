@@ -10,5 +10,6 @@
     "display_order":5,
     "node_type":"branch",
     "status":"living",
-    "controversial":false
+    "controversial":false,
+    "view_center":true
 }

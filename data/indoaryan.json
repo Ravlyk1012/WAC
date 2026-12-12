@@ -11,5 +11,6 @@
     "status":"living",
     "controversial":false,
     "wikipedia_ja":"https://ja.wikipedia.org/wiki/%E3%82%A4%E3%83%B3%E3%83%89%E8%AA%9E%E7%BE%A4",
-    "wikipedia_en":"https://en.wikipedia.org/wiki/Indo-Aryan_languages"
+    "wikipedia_en":"https://en.wikipedia.org/wiki/Indo-Aryan_languages",
+    "view_center":true
 }

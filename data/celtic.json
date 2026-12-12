@@ -13,5 +13,6 @@
     "status":"living",
     "controversial":false,
     "wikipedia_ja":"https://ja.wikipedia.org/wiki/%E3%82%B1%E3%83%AB%E3%83%88%E8%AA%9E%E6%B4%BE",
-    "wikipedia_en":"https://en.wikipedia.org/wiki/Celtic_languages"
+    "wikipedia_en":"https://en.wikipedia.org/wiki/Celtic_languages",
+    "view_center":true
 }

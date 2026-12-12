@@ -12,5 +12,6 @@
     "status":"living",
     "controversial":false,
     "wikipedia_ja":"https://ja.wikipedia.org/wiki/%E3%83%AD%E3%83%9E%E3%83%B3%E3%82%B9%E8%AB%B8%E8%AA%9E",
-    "wikipedia_en":"https://en.wikipedia.org/wiki/Romance_languages"
+    "wikipedia_en":"https://en.wikipedia.org/wiki/Romance_languages",
+    "view_center":true
 }
