@@ -453,23 +453,18 @@ document.addEventListener("keydown",(event)=>{
 
 
 
-function closeCard(fromHistory = false){
+// =====================================================
+// 詳細カードを閉じる
+// =====================================================
+
+function closeCard(){
 
     document
-    .getElementById("modal")
-    .style.display="none";
-
+        .getElementById("modal")
+        .style.display = "none";
 
     document
-    .getElementById("tree")
-    .classList.remove("blur");
-
-    if(!fromHistory &&
-       history.state &&
-       history.state.cardOpen){
-
-        history.back();
-
-    }
+        .getElementById("tree")
+        .classList.remove("blur");
 
 }

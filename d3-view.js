@@ -58,6 +58,71 @@ const animationStart = performance.now();
 
 
 // =====================================================
+// 画面遷移アニメーションの設定
+// =====================================================
+
+// 中心ノードへの移動時間（ミリ秒）
+const TRANSITION_MOVE = 700;
+
+// 新しいツリーの出現時間
+const TRANSITION_FADE = 500;
+
+// 画面遷移中かどうか
+let isTransitioning = false;
+
+
+// =====================================================
+// 旗画像の表示サイズを取得
+// =====================================================
+
+// 画像本来の縦横比を維持しながら、
+// 表示高さを14pxに統一する。
+//
+// 読み込みに失敗した場合は、
+// 従来の20×14pxを使用する。
+
+function loadFlagSize(src) {
+
+    return new Promise(resolve => {
+
+        const img = new Image();
+
+        img.onload = () => {
+
+            const ratio =
+                img.naturalWidth / img.naturalHeight;
+
+            if (!Number.isFinite(ratio) || ratio <= 0) {
+
+                resolve({ width: 20, height: 14 });
+                return;
+
+            }
+
+            resolve({
+                width: 14 * ratio,
+                height: 14
+            });
+
+        };
+
+        img.onerror = () => {
+
+            resolve({
+                width: 20,
+                height: 14
+            });
+
+        };
+
+        img.src = src;
+
+    });
+
+}
+
+
+// =====================================================
 // 2. JSONの読み込み
 // =====================================================
 
@@ -105,6 +170,33 @@ window.addEventListener("DOMContentLoaded", async () => {
 
         });
 
+        // =====================================================
+        // 旗画像のサイズを事前に取得
+        // =====================================================
+
+        // 旗画像を持つノードだけを対象にする。
+        // すべての取得が完了してから描画を開始する。
+
+        await Promise.all(
+
+            nodes.map(async node => {
+
+                if (!node.flag_image) {
+                    return;
+                }
+
+                const size =
+                    await loadFlagSize(node.flag_image);
+
+                // 描画時に利用するサイズを保存
+
+                node.flag_width = size.width;
+                node.flag_height = size.height;
+
+            })
+
+        );
+
 
         // ルートノードを取得
 
@@ -120,9 +212,14 @@ window.addEventListener("DOMContentLoaded", async () => {
         initializeD3();
 
 
-        // 最初の中心ノードを表示
+        // ==============================
+        // 初期表示はアニメーションなしで配置
+        // ==============================
 
-        showTree(root);
+        // オープニング演出はintro.jsが担当する。
+        // D3.js側では最初から正しい位置に配置する。
+
+        showTree(root, true);
 
 
         // ボタンの設定
@@ -247,105 +344,534 @@ function getVisibleTree(centerNode) {
 
 
 // =====================================================
-// 5. 系統樹の表示
+// 系統樹の表示
 // =====================================================
 
-function showTree(centerNode) {
+function showTree(centerNode, instant = false) {
 
     currentCenter = centerNode;
 
+    // ==============================
+    // 既存の描画を削除
+    // ==============================
 
-    // 現在の描画を削除
+    if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
 
     viewport.selectAll("*").remove();
 
-
-    // 表示対象の階層データを取得
+    // ==============================
+    // 表示対象の分類体系を取得
+    // ==============================
 
     const treeData = getVisibleTree(centerNode);
 
-
-    // D3.jsの階層データに変換
-
     const root = d3.hierarchy(treeData);
 
-
-    // 放射状ツリーの配置計算
+    // ==============================
+    // 放射状ツリーの基本配置
+    // ==============================
 
     const radius = Math.max(
         240,
         root.height * NODE_SPACING
     );
 
-
     const layout = d3.tree()
-
         .size([2 * Math.PI, radius])
-
         .separation((a, b) =>
-
             a.parent === b.parent ? 1 : 1.5
-
         );
-
 
     layout(root);
 
-
     visibleNodes = root.descendants();
 
-    // ==============================
-    // 各ノードに番号を割り当てる
-    // 浮遊アニメーションの位相をずらすため
-    // ==============================
-
     visibleNodes.forEach((node, index) => {
-
         node.index = index;
-
     });
 
-
-    // 枝線の描画
+    // ==============================
+    // ノードと枝線を描画
+    // ==============================
 
     drawLinks(root);
-
-
-    // ノードの描画
-
     drawNodes(root);
 
+    // ==============================
+    // ノード同士の衝突回避
+    // ==============================
 
-    // 表示領域の中心へ移動
-
-    recenterView();
+    optimizeNodePositions(root);
 
 
-    // 戻るボタンの表示更新
+    // ==============================
+    // ラベル位置の自動最適化
+    // ==============================
 
-    updateBackButton();
+    optimizeLabelPositions(root);
+
+
+    // ==============================
+    // ふわふわアニメーション開始
+    // ==============================
+
+    startFloatingAnimation();
+
+    // ==============================
+        // 表示位置の調整
+        // ==============================
+
+        // 画面遷移中は即座に位置を確定。
+        // 通常時は従来のアニメーションを使用。
+
+        recenterView(instant);
+
+        updateBackButton();
 
 }
 
-
 // =====================================================
-// 6. 座標変換
+// ノード座標の取得
 // =====================================================
 
-// D3.jsの放射状座標を
-// SVGのXY座標へ変換する。
+// 最適化済みの座標があれば、それを優先する。
+// なければD3.jsの放射状配置を利用する。
 
 function getPosition(node) {
+
+    if (
+        Number.isFinite(node.layoutX) &&
+        Number.isFinite(node.layoutY)
+    ) {
+
+        return {
+            x: node.layoutX,
+            y: node.layoutY
+        };
+
+    }
 
     const angle = node.x - Math.PI / 2;
 
     return {
-
         x: Math.cos(angle) * node.y,
-
         y: Math.sin(angle) * node.y
-
     };
+
+}
+
+// =====================================================
+// ノード配置の最適化
+// =====================================================
+
+// 円・画像・ラベルを含む表示領域を測定し、
+// 重なりを減らすようにノードの位置を調整する。
+//
+// 分類体系の放射状配置を初期位置として利用し、
+// 必要なノードだけを押し離す。
+
+function optimizeNodePositions(root) {
+
+    const descendants = root.descendants();
+
+    const nodeElements = viewport
+        .selectAll("g.node")
+        .nodes();
+
+    const padding = 12;
+
+    // ==============================
+    // 初期位置と表示領域を取得
+    // ==============================
+
+    descendants.forEach((d, index) => {
+
+        const position = getPosition(d);
+
+        d.layoutX = position.x;
+        d.layoutY = position.y;
+
+        d.anchorX = position.x;
+        d.anchorY = position.y;
+
+        // SVGの円・画像・文字を含む範囲
+        const box = nodeElements[index].getBBox();
+
+        d.box = {
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height
+        };
+
+    });
+
+    // ==============================
+    // ノード同士の衝突を解消
+    // ==============================
+
+    const iterations = 180;
+
+    for (let step = 0; step < iterations; step++) {
+
+        let collisions = 0;
+
+        for (let i = 0; i < descendants.length; i++) {
+
+            const a = descendants[i];
+
+            for (let j = i + 1; j < descendants.length; j++) {
+
+                const b = descendants[j];
+
+                // それぞれの表示領域の中心
+
+                const ax =
+                    a.layoutX + a.box.x + a.box.width / 2;
+
+                const ay =
+                    a.layoutY + a.box.y + a.box.height / 2;
+
+                const bx =
+                    b.layoutX + b.box.x + b.box.width / 2;
+
+                const by =
+                    b.layoutY + b.box.y + b.box.height / 2;
+
+                // 矩形同士の重なり幅
+
+                const overlapX =
+                    (a.box.width + b.box.width) / 2
+                    + padding
+                    - Math.abs(ax - bx);
+
+                const overlapY =
+                    (a.box.height + b.box.height) / 2
+                    + padding
+                    - Math.abs(ay - by);
+
+                if (overlapX <= 0 || overlapY <= 0) {
+                    continue;
+                }
+
+                collisions++;
+
+                // 中心ノードは固定する
+                const aFixed = a.depth === 0;
+                const bFixed = b.depth === 0;
+
+                // 重なりの小さい方向へ押し離す
+
+                if (overlapX < overlapY) {
+
+                    const direction = ax <= bx ? 1 : -1;
+                    const shift = overlapX * 0.52;
+
+                    if (!aFixed && !bFixed) {
+                        a.layoutX -= direction * shift;
+                        b.layoutX += direction * shift;
+                    } else if (aFixed) {
+                        b.layoutX += direction * overlapX;
+                    } else {
+                        a.layoutX -= direction * overlapX;
+                    }
+
+                } else {
+
+                    const direction = ay <= by ? 1 : -1;
+                    const shift = overlapY * 0.52;
+
+                    if (!aFixed && !bFixed) {
+                        a.layoutY -= direction * shift;
+                        b.layoutY += direction * shift;
+                    } else if (aFixed) {
+                        b.layoutY += direction * overlapY;
+                    } else {
+                        a.layoutY -= direction * overlapY;
+                    }
+
+                }
+
+            }
+
+        }
+
+        // ==============================
+        // 元の放射状配置への緩やかな引力
+        // ==============================
+
+        // 衝突回避によって枝が散らばりすぎないよう、
+        // 初期位置へ少しだけ引き戻す。
+
+        descendants.forEach(d => {
+
+            if (d.depth === 0) return;
+
+            d.layoutX +=
+                (d.anchorX - d.layoutX) * 0.008;
+
+            d.layoutY +=
+                (d.anchorY - d.layoutY) * 0.008;
+
+        });
+
+        // 重なりが解消されたら終了
+
+        if (collisions === 0) {
+            break;
+        }
+
+    }
+
+    // ==============================
+    // 最終位置を反映
+    // ==============================
+
+    descendants.forEach((d, index) => {
+
+        d.fx = d.layoutX;
+        d.fy = d.layoutY;
+
+        d3.select(nodeElements[index])
+            .attr(
+                "transform",
+                `translate(${d.fx},${d.fy})`
+            );
+
+    });
+
+    // 枝線も最終位置へ合わせる
+
+    viewport.selectAll(".tree-link")
+        .attr("x1", d => d.source.fx)
+        .attr("y1", d => d.source.fy)
+        .attr("x2", d => d.target.fx)
+        .attr("y2", d => d.target.fy);
+
+}
+
+// =====================================================
+// ラベルの自動配置
+// =====================================================
+
+// 8方向の候補から、ほかのラベル・ノード・枝線と
+// 最も干渉しにくい位置を選択する。
+
+function optimizeLabelPositions(root) {
+
+    const descendants = root.descendants();
+
+    const groups = viewport
+        .selectAll("g.node")
+        .nodes();
+
+    const links = root.links();
+
+    const placedLabels = [];
+
+    const margin = 8;
+
+    // ==============================
+    // 矩形同士の重なり面積
+    // ==============================
+
+    function overlapArea(a, b) {
+
+        const width = Math.max(
+            0,
+            Math.min(a.x + a.width, b.x + b.width)
+            - Math.max(a.x, b.x)
+        );
+
+        const height = Math.max(
+            0,
+            Math.min(a.y + a.height, b.y + b.height)
+            - Math.max(a.y, b.y)
+        );
+
+        return width * height;
+
+    }
+
+    // ==============================
+    // 枝線とラベルの干渉判定
+    // ==============================
+
+    // 線分上の点を調べて、
+    // ラベル領域を通過しているか判定する。
+    // 初期版として簡易的なサンプリングを使用。
+
+    function lineOverlap(rect, link) {
+
+        const x1 = link.source.layoutX;
+        const y1 = link.source.layoutY;
+
+        const x2 = link.target.layoutX;
+        const y2 = link.target.layoutY;
+
+        const length = Math.hypot(
+            x2 - x1,
+            y2 - y1
+        );
+
+        const steps = Math.max(
+            12,
+            Math.ceil(length / 5)
+        );
+
+        let hits = 0;
+
+        for (let i = 0; i <= steps; i++) {
+
+            const t = i / steps;
+
+            const x = x1 + (x2 - x1) * t;
+            const y = y1 + (y2 - y1) * t;
+
+            if (
+                x >= rect.x - 3 &&
+                x <= rect.x + rect.width + 3 &&
+                y >= rect.y - 3 &&
+                y <= rect.y + rect.height + 3
+            ) {
+                hits++;
+            }
+
+        }
+
+        return hits;
+
+    }
+
+    // ==============================
+    // ノードごとにラベル位置を決定
+    // ==============================
+
+    descendants.forEach((d, index) => {
+
+        const group = d3.select(groups[index]);
+
+        const label = group.select(".node-label");
+
+        // ラベルの実際の大きさを取得
+
+        const box = label.node().getBBox();
+
+        const width = box.width;
+        const height = box.height;
+
+        const radius = getNodeRadius(d);
+
+        const distance = radius + margin;
+
+        // ==============================
+        // 8方向の候補位置
+        // ==============================
+
+        const candidates = [
+
+            { x: distance, y: -height / 2 },
+            { x: -distance - width, y: -height / 2 },
+
+            { x: -width / 2, y: -distance - height },
+            { x: -width / 2, y: distance },
+
+            { x: distance, y: -distance - height },
+            { x: distance, y: distance },
+
+            { x: -distance - width, y: -distance - height },
+            { x: -distance - width, y: distance }
+
+        ];
+
+        let best = null;
+        let bestScore = Infinity;
+
+        // ==============================
+        // 候補位置を評価
+        // ==============================
+
+        candidates.forEach((candidate, candidateIndex) => {
+
+            const rect = {
+
+                x: d.layoutX + candidate.x + box.x,
+                y: d.layoutY + candidate.y + box.y,
+
+                width,
+                height
+
+            };
+
+            let score = 0;
+
+            // 他のラベルとの重なり
+
+            placedLabels.forEach(other => {
+
+                score += overlapArea(rect, other) * 20;
+
+            });
+
+            // 他のノードの円との重なり
+
+            descendants.forEach(other => {
+
+                const r = getNodeRadius(other) + 4;
+
+                const circleBox = {
+
+                    x: other.layoutX - r,
+                    y: other.layoutY - r,
+
+                    width: r * 2,
+                    height: r * 2
+
+                };
+
+                score += overlapArea(rect, circleBox) * 30;
+
+            });
+
+            // 枝線との干渉
+
+            links.forEach(link => {
+
+                score += lineOverlap(rect, link) * 12;
+
+            });
+
+            // 同点なら右側を少し優先
+
+            score += candidateIndex * 0.01;
+
+            if (score < bestScore) {
+
+                bestScore = score;
+                best = {
+                    candidate,
+                    rect
+                };
+
+            }
+
+        });
+
+        // ==============================
+        // 最適位置を反映
+        // ==============================
+
+        label.attr(
+            "transform",
+            `translate(${best.candidate.x},${best.candidate.y})`
+        );
+
+        placedLabels.push(best.rect);
+
+    });
 
 }
 
@@ -507,9 +1033,6 @@ function drawNodes(root) {
     });
 
 
-    // アニメーション開始
-
-    startFloatingAnimation();
 
 }
 
@@ -534,43 +1057,94 @@ function getNodeRadius(d) {
 
 
 // =====================================================
-// 10. ノード名と画像
+// ノードラベルの生成
 // =====================================================
+
+// 画像があれば画像＋文字、なければ文字のみ。
+// 画像は本来の縦横比を維持する。
+// 枠線は画像の表示サイズに合わせる。
+//
+// ラベルの配置位置は、後続の
+// optimizeLabelPositions() が決定する。
 
 function drawNodeLabel(group, node) {
 
+    // ==============================
+    // ラベル全体のグループ
+    // ==============================
+
     const label = group
         .append("g")
-        .attr("class", "node-label")
-        .attr("transform", "translate(22, 0)");
-
+        .attr("class", "node-label");
 
     let textOffset = 0;
 
-
-    // 画像がある場合だけ表示
+    // ==============================
+    // 旗画像が存在する場合
+    // ==============================
 
     if (node.flag_image) {
+
+        const width =
+            node.flag_width ?? 20;
+
+        const height =
+            node.flag_height ?? 14;
+
+        // 画像を文字の中央付近に配置
+
+        const imageY = -height / 2;
+
+        // ==============================
+        // 旗画像
+        // ==============================
 
         label.append("image")
 
             .attr("href", node.flag_image)
 
-            .attr("width", 20)
+            .attr("x", 0)
+            .attr("y", imageY)
 
-            .attr("height", 14)
+            .attr("width", width)
+            .attr("height", height)
+
+            .attr("preserveAspectRatio", "xMidYMid meet");
+
+        // ==============================
+        // 旗画像の枠線
+        // ==============================
+
+        // 画像と同じ大きさの矩形を重ねる。
+        // 白い部分が背景に溶け込むのを防ぐ。
+
+        label.append("rect")
+
+            .attr("class", "flag-border")
 
             .attr("x", 0)
+            .attr("y", imageY)
 
-            .attr("y", -7);
+            .attr("width", width)
+            .attr("height", height)
 
+            .attr("fill", "none")
 
-        textOffset = 26;
+            .attr("stroke", "#777")
+
+            .attr("stroke-width", 0.7)
+
+            .attr("pointer-events", "none");
+
+        // 画像と文字の間隔
+
+        textOffset = width + 5;
 
     }
 
-
+    // ==============================
     // ノード名
+    // ==============================
 
     label.append("text")
 
@@ -587,177 +1161,539 @@ function drawNodeLabel(group, node) {
 }
 
 
+
 // =====================================================
-// 11. ノードのクリック処理
+// ノードクリック処理
 // =====================================================
 
 function handleNodeClick(d) {
 
+    // 画面遷移中は操作を受け付けない
+    if (isTransitioning) return;
+
     const node = nodeMap[d.data.node_key];
 
-
-    // 現在の中心ノードならカード表示
+    // ==============================
+    // 現在の中心ノード
+    // ==============================
 
     if (d.isCenter) {
 
         showCard(node);
-
         return;
 
     }
 
-
-    // 移動可能ノードなら中心を切り替える
+    // ==============================
+    // 中心へ移動可能なノード
+    // ==============================
 
     if (d.isPortal) {
 
-        showTree(node);
-
+        transitionToCenter(node, d);
         return;
 
     }
 
-
-    // 通常ノードならカード表示
+    // ==============================
+    // 通常ノード
+    // ==============================
 
     showCard(node);
 
 }
 
-
 // =====================================================
-// 12. ふわふわアニメーション
+// 中心ノード切り替えアニメーション
 // =====================================================
 
-// 各ノードを基本座標の周囲で
-// ゆっくり動かす。
-// 中心ノードは動かさない。
+// 選択されたノードを画面中央へ移動させる。
+// 移動完了後、新しい分類ツリーを描画する。
 
-function startFloatingAnimation() {
+async function transitionToCenter(node, d) {
 
-    // 前のアニメーションが残っていたら停止
+    // ==============================
+    // 連続操作を防止
+    // ==============================
 
-    if (animationFrameId !== null) {
+    if (isTransitioning) return;
 
-        cancelAnimationFrame(animationFrameId);
+    isTransitioning = true;
+
+    try {
+
+        // ==============================
+        // 浮遊アニメーションを一時停止
+        // ==============================
+
+        if (animationFrameId !== null) {
+
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+
+        }
+
+        // ==============================
+        // 描画領域のサイズを取得
+        // ==============================
+
+        const container =
+            document.getElementById("tree");
+
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        // 選択ノードの現在位置
+        const x = d.fx;
+        const y = d.fy;
+
+        // 現在のズーム倍率を維持
+        const currentTransform =
+            d3.zoomTransform(svg.node());
+
+        const scale = currentTransform.k;
+
+        // ==============================
+        // 選択ノードが画面中央に来る位置を計算
+        // ==============================
+
+        const targetTransform = d3.zoomIdentity
+
+            .translate(
+                width / 2 - x * scale,
+                height / 2 - y * scale
+            )
+
+            .scale(scale);
+
+        // ==============================
+        // ツリー全体を移動
+        // ==============================
+
+        // 選択ノードを中央に移動させながら、
+        // 既存のツリーを徐々に薄くする。
+
+        await Promise.all([
+
+            svg.transition()
+                .duration(TRANSITION_MOVE)
+                .ease(d3.easeCubicInOut)
+                .call(
+                    zoomBehavior.transform,
+                    targetTransform
+                )
+                .end(),
+
+            viewport.transition()
+                .duration(TRANSITION_MOVE)
+                .ease(d3.easeCubicInOut)
+                .style("opacity", 0.15)
+                .end()
+
+        ]);
+
+        // ==============================
+        // 新しいツリーを生成
+        // ==============================
+
+        showTree(node, true);
+
+        // 新しいツリーは透明状態から開始
+        viewport.style("opacity", 0);
+
+        // ==============================
+        // 新しいツリーをフェードイン
+        // ==============================
+
+        await viewport.transition()
+            .duration(TRANSITION_FADE)
+            .ease(d3.easeCubicOut)
+            .style("opacity", 1)
+            .end();
 
     }
 
+    catch (error) {
+
+        console.error(
+            "中心切り替えアニメーションエラー:",
+            error
+        );
+
+        // 中断時も操作不能にならないよう復旧
+        viewport.style("opacity", 1);
+
+    }
+
+    finally {
+
+        isTransitioning = false;
+
+    }
+
+}
+
+// =====================================================
+// 上位中心ノードへ戻るアニメーション
+// =====================================================
+
+// 現在のツリーをフェードアウトさせ、
+// 上位中心ノードのツリーを表示する。
+
+async function transitionToParentCenter() {
+
+    // ==============================
+    // 連続操作を防止
+    // ==============================
+
+    if (isTransitioning) return;
+
+    const parent = getParentCenter(currentCenter);
+
+    if (!parent) return;
+
+    isTransitioning = true;
+
+    try {
+
+        // ==============================
+        // 浮遊アニメーションを停止
+        // ==============================
+
+        if (animationFrameId !== null) {
+
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = null;
+
+        }
+
+        // ==============================
+        // 現在のツリーをフェードアウト
+        // ==============================
+
+        await viewport.transition()
+            .duration(TRANSITION_FADE)
+            .ease(d3.easeCubicInOut)
+            .style("opacity", 0)
+            .end();
+
+        // ==============================
+        // 上位ツリーを描画
+        // ==============================
+
+        showTree(parent, true);
+
+        // 新しいツリーは透明状態から開始
+
+        viewport.style("opacity", 0);
+
+        // ==============================
+        // 上位ツリーをフェードイン
+        // ==============================
+
+        await viewport.transition()
+            .duration(TRANSITION_FADE)
+            .ease(d3.easeCubicOut)
+            .style("opacity", 1)
+            .end();
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "上位画面への遷移エラー:",
+            error
+        );
+
+        viewport.style("opacity", 1);
+
+    }
+
+    finally {
+
+        isTransitioning = false;
+
+    }
+
+}
+
+
+// =====================================================
+// 12. ふわふわアニメーション（滑らか版）
+// =====================================================
+
+// ノードは基本位置の周囲をゆっくり漂う。
+// 現在位置から目標位置へ滑らかに近づける。
+// ホバー中は停止し、解除後は自然に動き始める。
+
+function startFloatingAnimation() {
+
+    // ==============================
+    // 前のアニメーションを停止
+    // ==============================
+
+    if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+    }
+
+    // ノード要素を一度だけ取得する
+
     const groups = viewport.selectAll("g.node");
 
+    const nodeElements = groups.nodes();
+
+    const linkElements = viewport
+        .selectAll(".tree-link")
+        .nodes();
+
+    // ==============================
+    // 初期座標と位相を設定
+    // ==============================
+
+    groups.each(function(d, index) {
+
+        const base = getPosition(d);
+
+        d.baseX = base.x;
+        d.baseY = base.y;
+
+        d.fx = base.x;
+        d.fy = base.y;
+
+        // ノードごとに動きのタイミングをずらす
+        d.phase = index * 1.7;
+
+        d.hovered = false;
+
+    });
+
+    // ==============================
+    // アニメーションの時間管理
+    // ==============================
+
+    let lastTime = null;
+    let elapsed = 0;
 
     function animate(now) {
 
-        const time =
-            (now - animationStart) / 1000;
+        if (lastTime === null) {
+            lastTime = now;
+        }
 
+        // 前フレームからの経過時間（秒）
+        // タブ復帰時などの極端な時間差は制限する
+
+        const delta = Math.min(
+            (now - lastTime) / 1000,
+            0.05
+        );
+
+        lastTime = now;
+        elapsed += delta;
+
+        // ==============================
+        // 滑らかな追従率
+        // ==============================
+
+        // 60fps基準で約0.08の追従率
+        // フレームレートが違っても動きを揃える
+
+        const smoothing =
+            1 - Math.pow(1 - 0.20, delta * 60);
+
+        // ==============================
+        // 各ノードの位置を更新
+        // ==============================
 
         groups.each(function(d) {
-
-            // 基本座標
-
-            const base = getPosition(d);
-
-
-            // 中心ノードは固定
 
             if (d.isCenter) {
 
                 d.fx = 0;
                 d.fy = 0;
 
+            } else if (!d.hovered) {
+
+                // ==============================
+                // 穏やかな浮遊運動
+                // ==============================
+
+                // 複数の緩やかな周期を組み合わせて、
+                // 単純な円運動に見えにくくする。
+
+                const targetX =
+                    d.baseX
+                    + Math.sin(elapsed * 0.42 + d.phase) * 7
+                    + Math.sin(elapsed * 0.21 + d.phase * 0.7) * 3;
+
+                const targetY =
+                    d.baseY
+                    + Math.cos(elapsed * 0.36 + d.phase) * 7
+                    + Math.sin(elapsed * 0.24 + d.phase * 1.3) * 3;
+
+                // 現在位置から目標位置へ補間
+
+                d.fx +=
+                    (targetX - d.fx) * smoothing;
+
+                d.fy +=
+                    (targetY - d.fy) * smoothing;
+
             }
 
+            // 円・画像・ラベルをまとめて移動
 
-            // ホバー中は現在位置を維持
+            // SVG要素を直接更新
 
-            else if (d.hovered) {
-
-                return;
-
-            }
-
-
-            // ゆっくりした周期運動
-
-            else {
-
-                const phase = d.index * 1.7;
-
-                d.fx = base.x
-                    + Math.sin(time * 0.45 + phase) * 5;
-
-                d.fy = base.y
-                    + Math.cos(time * 0.38 + phase) * 5;
-
-            }
-
-
-            // 円とラベルを一緒に移動
-
-            d3.select(this)
-
-                .attr(
-                    "transform",
-                    `translate(${d.fx},${d.fy})`
-                );
+            this.setAttribute(
+                "transform",
+                `translate(${d.fx},${d.fy})`
+            );
 
         });
 
+        // ==============================
+        // 枝線の位置更新
+        // ==============================
 
-        // 枝線も追従させる
+        linkElements.forEach(line => {
 
-        viewport.selectAll(".tree-link")
+            const d = d3.select(line).datum();
 
-            .attr("x1", d => d.source.fx)
+            line.setAttribute("x1", d.source.fx);
+            line.setAttribute("y1", d.source.fy);
 
-            .attr("y1", d => d.source.fy)
+            line.setAttribute("x2", d.target.fx);
+            line.setAttribute("y2", d.target.fy);
 
-            .attr("x2", d => d.target.fx)
+        });
 
-            .attr("y2", d => d.target.fy);
+        // ==============================
+        // 次のフレームへ
+        // ==============================
 
-
-        animationFrameId = requestAnimationFrame(animate);
+        animationFrameId =
+            requestAnimationFrame(animate);
 
     }
 
+    // 最初のフレームを開始
 
-    animationFrameId = requestAnimationFrame(animate);
+    animationFrameId =
+        requestAnimationFrame(animate);
 
 }
 
 
+
 // =====================================================
-// 13. 中心へ戻る
+// 画面サイズに応じた表示調整
 // =====================================================
 
-function recenterView() {
+// PCではツリー全体が収まるように縮尺を調整。
+// スマホでは読みやすい倍率を維持して中央に配置。
+
+function recenterView(instant = false) {
 
     const container =
         document.getElementById("tree");
 
-
     const width = container.clientWidth;
-
     const height = container.clientHeight;
 
+    if (!width || !height) return;
 
-    // SVGの原点を表示領域の中央に移動
+    // ==============================
+    // ツリー全体の表示範囲を取得
+    // ==============================
+
+    const bounds = viewport.node().getBBox();
+
+    if (!bounds.width || !bounds.height) return;
+
+    const padding = 35;
+
+    const availableWidth =
+        Math.max(1, width - padding * 2);
+
+    const availableHeight =
+        Math.max(1, height - padding * 2);
+
+    // ==============================
+    // PC・スマホの判定
+    // ==============================
+
+    const isMobile =
+        window.matchMedia("(max-width: 600px)").matches;
+
+    let scale;
+
+    if (isMobile) {
+
+        // スマホでは小さくしすぎない
+        scale = 1;
+
+    } else {
+
+        // PCでは全体が収まる倍率を計算
+        scale = Math.min(
+            availableWidth / bounds.width,
+            availableHeight / bounds.height,
+            1.5
+        );
+
+        // D3.jsのズーム範囲に収める
+        scale = Math.max(0.35, scale);
+
+    }
+
+    // ==============================
+    // 表示中心の決定
+    // ==============================
+
+    // スマホでは中心ノードを画面中央へ
+    // PCではツリー全体の外接範囲を中央へ
+
+    const centerX = isMobile
+        ? 0
+        : bounds.x + bounds.width / 2;
+
+    const centerY = isMobile
+        ? 0
+        : bounds.y + bounds.height / 2;
 
     const transform = d3.zoomIdentity
+        .translate(
+            width / 2 - centerX * scale,
+            height / 2 - centerY * scale
+        )
+        .scale(scale);
 
-        .translate(width / 2, height / 2);
+    // ==============================
+    // 表示位置を適用
+    // ==============================
 
+    if (instant) {
 
-    svg.transition()
-
-        .duration(600)
-
-        .call(
+        // アニメーションなしで即座に配置
+        svg.call(
             zoomBehavior.transform,
             transform
         );
+
+    } else {
+
+        // 通常時は滑らかに移動
+        svg.transition()
+            .duration(600)
+            .call(
+                zoomBehavior.transform,
+                transform
+            );
+
+    }
 
 }
 
@@ -826,20 +1762,15 @@ function updateBackButton() {
 
 function initializeNavigation() {
 
+    // ==============================
     // 上位中心ノードへ戻る
+    // ==============================
 
     document
         .getElementById("back-button")
         .addEventListener("click", () => {
 
-            const parent =
-                getParentCenter(currentCenter);
-
-            if (parent) {
-
-                showTree(parent);
-
-            }
+            transitionToParentCenter();
 
         });
 

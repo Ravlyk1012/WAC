@@ -195,6 +195,38 @@ header::after{
 
 }
 
+/* =====================================================
+   D3.js ノード表示の調整
+===================================================== */
+
+/* ==============================
+   ラベルもノードの操作対象にする
+============================== */
+
+#tree svg text {
+    user-select: none;
+    pointer-events: visiblePainted;
+}
+
+#tree svg image {
+    pointer-events: visiblePainted;
+}
+
+#tree svg .node-label {
+    cursor: pointer;
+}
+
+/* ノードの操作領域 */
+
+#tree svg .node {
+    cursor: pointer;
+}
+
+/* 枝線はクリック対象にしない */
+
+#tree svg .tree-link {
+    pointer-events: none;
+}
 
 /* ==============================
    ノード名
@@ -326,7 +358,7 @@ box-sizing:border-box;
 
     margin-right:0.4em;
 
-    border:1px solid #ccc;
+    border:1px solid #575757;
 
     border-radius:2px;
 }
@@ -355,7 +387,7 @@ justify-content:center;
 
 align-items:center;
 
-z-index:1000;
+z-index:1500;
 
 }
 
@@ -770,3 +802,385 @@ summary,
     display:inline-block;
 
 } 
+
+
+/* =====================================================
+   WAC オープニング・固定ヘッダー
+===================================================== */
+
+/* ==============================
+   WACロゴ：通常状態
+============================== */
+
+#wac-header {
+    position: fixed;
+    top: 18px;
+    left: 24px;
+
+    margin: 0;
+    z-index: 1100;
+
+    transform-origin: top left;
+}
+
+#wac-logo {
+    font-family: "Montserrat", sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+
+
+    transition:
+        transform 1s cubic-bezier(.22,1,.36,1);
+
+    color: #465565;
+    margin: 0;
+}
+
+/* 旧ヘッダーの装飾線を無効化 */
+
+#wac-header::after {
+    display: none;
+}
+
+
+/* ==============================
+   オープニング時のロゴ
+============================== */
+
+/*
+   ロゴ自体のフォントサイズは変えない。
+   transformで拡大・移動する。
+
+   これにより、文字の再レイアウトを避ける。
+*/
+
+/* ==============================
+   オープニング時のWAC位置
+============================== */
+
+html.intro-pending #wac-header,
+body.wac-intro #wac-header {
+
+    top: 50%;
+    left: 50%;
+
+    transform: translate(-50%, -50%);
+
+}
+
+/* ==============================
+   オープニング時のロゴ拡大
+============================== */
+
+html.intro-pending #wac-logo,
+body.wac-intro #wac-logo {
+
+    transform: scale(2.8);
+    transform-origin: center center;
+
+}
+
+
+/* ==============================
+   ロゴの移動アニメーション
+============================== */
+
+#wac-header {
+    transition:
+        transform 1s cubic-bezier(.22,1,.36,1),
+        top 1s cubic-bezier(.22,1,.36,1),
+        left 1s cubic-bezier(.22,1,.36,1);
+}
+
+
+/* ==============================
+   サブタイトル専用レイヤー
+============================== */
+
+#intro-text {
+
+    position: fixed;
+
+    top: calc(50% + 70px);
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    width: min(90vw, 650px);
+
+    text-align: center;
+
+    z-index: 1090;
+
+    opacity: 0;
+    visibility: hidden;
+
+    pointer-events: none;
+
+    transition:
+        opacity 1s ease,
+        visibility 1s ease;
+
+}
+
+
+/* オープニング中は表示 */
+
+html.intro-pending #intro-text,
+body.wac-intro #intro-text {
+
+    opacity: 1;
+    visibility: visible;
+
+}
+
+
+#intro-text #subtitle {
+
+    font-family: "Inter", sans-serif;
+
+    font-size: clamp(16px, 3vw, 24px);
+
+    letter-spacing: 0.08em;
+
+    color: #555;
+
+    margin: 0;
+
+}
+
+
+#intro-text #tagline {
+
+    font-size: clamp(12px, 2vw, 16px);
+
+    font-style: italic;
+
+    letter-spacing: 0.15em;
+
+    color: #888;
+
+    margin-top: 16px;
+
+}
+
+
+/* ==============================
+   ツリーのフェードイン
+============================== */
+
+#tree,
+#tree-navigation {
+
+    opacity: 1;
+
+    transition:
+        opacity 1.8s ease;
+
+}
+
+
+/* オープニング中は非表示 */
+
+html.intro-pending #tree,
+html.intro-pending #tree-navigation,
+body.wac-intro #tree,
+body.wac-intro #tree-navigation {
+
+    opacity: 0;
+    pointer-events: none;
+
+}
+
+
+/* ==============================
+   ナビゲーション
+============================== */
+
+#tree-navigation {
+    margin-top: 75px;
+    margin-bottom: 20px;
+}
+
+
+/* ==============================
+   ディスクレーマーボタン
+============================== */
+
+#disclaimer-button {
+
+    position: fixed;
+
+    top: 18px;
+    right: 24px;
+
+    width: 36px;
+    height: 36px;
+
+    border: none;
+    background: transparent;
+
+    color: #465565;
+
+    font-size: 27px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    z-index: 1100;
+
+    opacity: 1;
+
+    transition:
+        opacity 1s ease,
+        transform 1s ease;
+
+}
+
+#disclaimer-button:hover {
+    color: #204080;
+}
+
+html.intro-pending #disclaimer-button,
+body.wac-intro #disclaimer-button {
+
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+
+}
+
+
+/* ==============================
+   ディスクレーマーモーダル
+============================== */
+
+.disclaimer-modal {
+
+    position: fixed;
+    inset: 0;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 20px;
+    box-sizing: border-box;
+
+    background: rgba(0,0,0,0.38);
+
+    z-index: 2000;
+
+}
+
+.disclaimer-modal[hidden] {
+    display: none;
+}
+
+.disclaimer-card {
+
+    position: relative;
+
+    width: min(650px, 100%);
+    max-height: 85dvh;
+
+    overflow-y: auto;
+    box-sizing: border-box;
+
+    padding: 32px;
+
+    background: white;
+    border-radius: 14px;
+
+    box-shadow: 0 12px 40px rgba(0,0,0,.22);
+
+    color: #465565;
+    line-height: 1.8;
+
+}
+
+.disclaimer-card h2 {
+    margin-top: 0;
+}
+
+.disclaimer-card h3 {
+    margin-top: 24px;
+    font-size: 1rem;
+}
+
+#disclaimer-close {
+
+    position: absolute;
+
+    top: 12px;
+    right: 18px;
+
+    border: none;
+    background: transparent;
+
+    font-size: 28px;
+    color: #465565;
+
+    cursor: pointer;
+
+}
+
+
+/* ==============================
+   スマートフォン
+============================== */
+
+@media (max-width: 600px) {
+
+    #wac-header {
+        top: 14px;
+        left: 16px;
+    }
+
+    #wac-logo {
+        font-size: 24px;
+    }
+
+    #tree-navigation {
+        margin-top: 65px;
+    }
+
+    #disclaimer-button {
+        top: 12px;
+        right: 16px;
+    }
+
+    .disclaimer-card {
+        padding: 24px 18px;
+    }
+
+    html.intro-pending #wac-header,
+    body.wac-intro #wac-header {
+        transform:
+            translate(-50%, -50%)
+            scale(2.3);
+    }
+
+    #intro-text {
+        top: calc(50% + 55px);
+    }
+
+}
+
+
+/* ==============================
+   動きを減らす設定
+============================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #wac-header,
+    #intro-text,
+    #tree,
+    #tree-navigation,
+    #disclaimer-button {
+        transition-duration: 0.01ms;
+    }
+
+}

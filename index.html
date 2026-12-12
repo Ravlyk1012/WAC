@@ -8,6 +8,16 @@
 
 <title>WAC Prototype 1.0</title>
 
+<script>
+    try {
+        if (localStorage.getItem("wac_intro_seen_v1") !== "true") {
+            document.documentElement.classList.add("intro-pending");
+        }
+    } catch {
+        document.documentElement.classList.add("intro-pending");
+    }
+</script>
+
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="images/logo.png" type="image/x-icon">
 
@@ -17,22 +27,129 @@
 <body>
 
 
-<header>
+<!-- ==============================
+     WAC ヘッダー
+============================== -->
 
-<h1 lang="en">
-WAC
-</h1>
+<!-- ==============================
+     WAC ロゴ
+============================== -->
 
-<p id="subtitle">
-World Atlas of Classifications
-</p>
+<header id="wac-header">
 
-<p id="tagline">
-― Explore how humans organize the world ―
-</p>
-
+    <h1 id="wac-logo" lang="en">
+        WAC
+    </h1>
 
 </header>
+
+
+<!-- ==============================
+     オープニング専用テキスト
+============================== -->
+
+<div id="intro-text">
+
+    <p id="subtitle">
+        World Atlas of Classifications
+    </p>
+
+    <p id="tagline">
+        ― Explore how humans organize the world ―
+    </p>
+
+</div>
+
+
+<!-- ==============================
+     ディスクレーマーボタン
+============================== -->
+
+<button
+    id="disclaimer-button"
+    type="button"
+    aria-label="WACについて"
+    aria-haspopup="dialog"
+    aria-controls="disclaimer-modal">
+
+    ⓘ
+
+</button>
+
+<!-- ==============================
+     ディスクレーマー
+============================== -->
+
+<div
+    id="disclaimer-modal"
+    class="disclaimer-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="disclaimer-title"
+    hidden>
+
+    <div class="disclaimer-card">
+
+        <button
+            id="disclaimer-close"
+            type="button"
+            aria-label="閉じる">
+            ×
+        </button>
+
+        <h2 id="disclaimer-title">
+            WACについて
+        </h2>
+
+        <p>
+            World Atlas of Classifications（WAC）は、
+            人間が世界をどのように分類し、
+            体系化してきたかを視覚的に探索するための
+            個人プロジェクトです。
+        </p>
+
+        <p>
+            本サイトでは、一般の利用者が分類体系を
+            直感的に理解できるよう、
+            情報を整理・簡略化しています。
+        </p>
+
+        <h3>分類体系について</h3>
+
+        <p>
+            分類体系には、研究の進展や学説の違いによって、
+            複数の解釈が存在する場合があります。
+            WACでは、広く受け入れられている分類や、
+            一般的な理解に適した体系を基本として採用していますが、
+            必ずしも唯一の分類方法を示すものではありません。
+        </p>
+
+        <h3>掲載情報について</h3>
+
+        <p>
+            掲載内容の正確性には配慮していますが、
+            情報の完全性や最新性を保証するものではありません。
+            また、掲載されている分類や説明は、
+            特定の学術的立場を支持・否定することを
+            目的としたものではありません。
+        </p>
+
+        <h3>ご意見・ご指摘について</h3>
+
+        <p>
+            明らかな誤りや改善点についてのご指摘は歓迎します。
+            ただし、すべてのご提案を反映することを
+            お約束するものではありません。
+        </p>
+
+        <p>
+            WACが、世界の多様な分類体系に
+            興味を持つきっかけになれば幸いです。
+        </p>
+
+    </div>
+
+</div>
 
 <!-- ==============================
      WAC ナビゲーション
@@ -72,6 +189,9 @@ World Atlas of Classifications
 
 <!-- 新しいD3.js描画機能 -->
 <script src="d3-view.js"></script>
+
+<!-- オープニング・ディスクレーマー -->
+<script src="intro.js"></script>
 
 
 </body>
