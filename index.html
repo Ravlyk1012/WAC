@@ -34,6 +34,27 @@ World Atlas of Classifications
 
 </header>
 
+<!-- ==============================
+     WAC ナビゲーション
+============================== -->
+
+<nav id="tree-navigation">
+
+    <button id="back-button" type="button" hidden>
+        ← 戻る
+    </button>
+
+    <button id="recenter-button" type="button">
+        ◎ 中央へ
+    </button>
+
+</nav>
+
+
+<!-- ==============================
+     D3.js 描画領域
+============================== -->
+
 <div id="tree"></div>
 
 
@@ -43,7 +64,14 @@ World Atlas of Classifications
 
 </div>
 
-<script src="script.js"></script>
+<!-- D3.js 本体 -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+
+<!-- 既存の詳細カード機能 -->
+<script src="card.js"></script>
+
+<!-- 新しいD3.js描画機能 -->
+<script src="d3-view.js"></script>
 
 
 </body>
