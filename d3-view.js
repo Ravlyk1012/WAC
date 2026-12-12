@@ -221,6 +221,31 @@ window.addEventListener("DOMContentLoaded", async () => {
 
         showTree(root, true);
 
+        // ==============================
+        // 初期履歴の登録・復元
+        // ==============================
+
+        const savedState = history.state;
+
+        if (savedState?.wac && nodeMap[savedState.center]) {
+
+            const savedCenter = nodeMap[savedState.center];
+
+            if (savedCenter.node_key !== root.node_key) {
+                showTree(savedCenter, true);
+            }
+
+            if (savedState.card && nodeMap[savedState.card]) {
+                showCard(nodeMap[savedState.card], true);
+            }
+
+        } else {
+
+            // 初期画面は新しい履歴を増やさず登録
+            saveHistory(root, null, true);
+
+        }
+
 
         // ボタンの設定
 
@@ -1298,6 +1323,9 @@ async function transitionToCenter(node, d) {
 
         showTree(node, true);
 
+        // 新しい中心ノードを履歴に記録
+        saveHistory(node);
+
         // 新しいツリーは透明状態から開始
         viewport.style("opacity", 0);
 
@@ -1382,6 +1410,9 @@ async function transitionToParentCenter() {
         // ==============================
 
         showTree(parent, true);
+
+        // 上位画面への移動も履歴に記録
+        saveHistory(parent);
 
         // 新しいツリーは透明状態から開始
 
@@ -1786,3 +1817,70 @@ function initializeNavigation() {
         });
 
 }
+
+// =====================================================
+// 17. ブラウザ履歴管理
+// =====================================================
+
+// 現在の中心ノードとカード表示状態を
+// ブラウザの履歴に記録する。
+
+function saveHistory(centerNode, cardNode = null, replace = false) {
+
+    const state = {
+        wac: true,
+        center: centerNode.node_key,
+        card: cardNode ? cardNode.node_key : null
+    };
+
+    if (replace) {
+        history.replaceState(state, "");
+    } else {
+        history.pushState(state, "");
+    }
+
+}
+
+
+// =====================================================
+// 18. ブラウザの戻る・進む操作
+// =====================================================
+
+window.addEventListener("popstate", event => {
+
+    const state = event.state;
+
+    if (!state?.wac) {
+        return;
+    }
+
+    const center = nodeMap[state.center];
+
+    if (!center) {
+        return;
+    }
+
+    // 実行中の画面遷移を中断
+    if (isTransitioning) {
+        d3.select("#tree svg").interrupt();
+        viewport.interrupt();
+        isTransitioning = false;
+    }
+
+    // 中心ノードが異なる場合は再描画
+    if (currentCenter?.node_key !== center.node_key) {
+        showTree(center, true);
+    }
+
+    // 履歴にカードがあれば表示
+    if (state.card && nodeMap[state.card]) {
+
+        showCard(nodeMap[state.card], true);
+
+    } else {
+
+        closeCard(true);
+
+    }
+
+});

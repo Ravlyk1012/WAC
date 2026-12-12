@@ -360,7 +360,7 @@ function buildLanguageCard(node){
 // nodeはツリー上で選択されたJSONデータ
 // =====================================================
 
-function showCard(node){
+function showCard(node, fromHistory = false){
 
     // カード表示場所を取得
 
@@ -370,7 +370,27 @@ function showCard(node){
     const modal =
         document.getElementById("modal");
 
-    // カード生成
+    // ==============================
+        // カード表示状態を履歴に記録
+        // ==============================
+
+        if (!fromHistory) {
+
+            const cardAlreadyOpen =
+                document.getElementById("modal").style.display === "flex";
+
+            // 既にカードが開いている場合は履歴を置換
+            // 新規に開く場合だけ履歴を追加
+
+            saveHistory(
+                currentCenter,
+                node,
+                cardAlreadyOpen
+            );
+
+        }
+    
+        // カード生成
 
     card.innerHTML =
         buildLanguageCard(node);
@@ -457,11 +477,26 @@ document.addEventListener("keydown",(event)=>{
 // 詳細カードを閉じる
 // =====================================================
 
-function closeCard(){
+function closeCard(fromHistory = false) {
 
-    document
-        .getElementById("modal")
-        .style.display = "none";
+    const modal =
+        document.getElementById("modal");
+
+    // カードが既に閉じていれば何もしない
+    if (modal.style.display !== "flex") {
+        return;
+    }
+
+    // 通常の閉じる操作なら履歴を一つ戻す
+    if (!fromHistory && history.state?.wac && history.state.card) {
+
+        history.back();
+        return;
+
+    }
+
+    // 履歴からの復元時は表示だけ変更
+    modal.style.display = "none";
 
     document
         .getElementById("tree")
