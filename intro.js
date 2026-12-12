@@ -83,7 +83,7 @@ function initializeIntro() {
 
 
 // =====================================================
-// 3. ディスクレーマーの開閉
+// ディスクレーマーの開閉・ブラウザ履歴対応
 // =====================================================
 
 function initializeDisclaimer() {
@@ -100,24 +100,21 @@ function initializeDisclaimer() {
     let previousFocus = null;
 
     // ==============================
-    // 開く
+    // ディスクレーマーを表示する
     // ==============================
 
-    function openDisclaimer() {
-
-        previousFocus = document.activeElement;
+    function showDisclaimer() {
 
         modal.hidden = false;
-
         closeButton.focus();
 
     }
 
     // ==============================
-    // 閉じる
+    // ディスクレーマーを非表示にする
     // ==============================
 
-    function closeDisclaimer() {
+    function hideDisclaimer() {
 
         modal.hidden = true;
 
@@ -127,15 +124,70 @@ function initializeDisclaimer() {
 
     }
 
-    // ボタンで開く
+    // ==============================
+    // 通常操作で開く
+    // ==============================
 
-    button.addEventListener("click", openDisclaimer);
+    function openDisclaimer() {
 
-    // ×で閉じる
+        if (!modal.hidden) return;
 
-    closeButton.addEventListener("click", closeDisclaimer);
+        previousFocus = document.activeElement;
 
-    // 背景クリックで閉じる
+        // 現在のWAC表示状態を引き継いで
+        // ディスクレーマー表示状態を履歴に追加
+
+        const state = {
+            ...(history.state || {}),
+            disclaimerOpen: true
+        };
+
+        history.pushState(state, "");
+
+        showDisclaimer();
+
+    }
+
+    // ==============================
+    // 通常操作で閉じる
+    // ==============================
+
+    function closeDisclaimer() {
+
+        if (modal.hidden) return;
+
+        // ディスクレーマーを開いた履歴があれば
+        // ブラウザ履歴を一つ戻す
+
+        if (history.state?.disclaimerOpen) {
+
+            history.back();
+
+        } else {
+
+            hideDisclaimer();
+
+        }
+
+    }
+
+    // ==============================
+    // ボタン操作
+    // ==============================
+
+    button.addEventListener(
+        "click",
+        openDisclaimer
+    );
+
+    closeButton.addEventListener(
+        "click",
+        closeDisclaimer
+    );
+
+    // ==============================
+    // 背景クリック
+    // ==============================
 
     modal.addEventListener("click", event => {
 
@@ -145,7 +197,9 @@ function initializeDisclaimer() {
 
     });
 
-    // Escapeキーで閉じる
+    // ==============================
+    // Escapeキー
+    // ==============================
 
     document.addEventListener("keydown", event => {
 
@@ -160,27 +214,59 @@ function initializeDisclaimer() {
 
     });
 
-    // モーダル内でTab移動を循環させる
+    // ==============================
+    // ブラウザの戻る・進む
+    // ==============================
+
+    window.addEventListener("popstate", event => {
+
+        if (event.state?.disclaimerOpen) {
+
+            showDisclaimer();
+
+        } else if (!modal.hidden) {
+
+            hideDisclaimer();
+
+        }
+
+    });
+
+    // ==============================
+    // Tabキーの移動範囲を制限
+    // ==============================
 
     modal.addEventListener("keydown", event => {
 
         if (event.key !== "Tab") return;
 
-        const focusable = [...modal.querySelectorAll(
-            'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        )].filter(el => !el.disabled);
+        const focusable = [
+            ...modal.querySelectorAll(
+                'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            )
+        ].filter(el => !el.disabled);
 
         if (!focusable.length) return;
 
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
+        if (
+            event.shiftKey &&
+            document.activeElement === first
+        ) {
+
             event.preventDefault();
             last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+
+        } else if (
+            !event.shiftKey &&
+            document.activeElement === last
+        ) {
+
             event.preventDefault();
             first.focus();
+
         }
 
     });
@@ -189,13 +275,35 @@ function initializeDisclaimer() {
 
 
 // =====================================================
-// 4. 初期化
+// フォント読み込み後にオープニング開始
 // =====================================================
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
 
-    initializeIntro();
-
+    // ディスクレーマーは先に初期化
     initializeDisclaimer();
+
+    // Montserratの読み込み完了を待つ
+    try {
+
+        await document.fonts.load(
+            '700 30px "Montserrat"'
+        );
+
+    } catch (error) {
+
+        console.warn(
+            "フォント読み込み確認に失敗:",
+            error
+        );
+
+    }
+
+    // フォントの準備完了
+
+    document.documentElement.classList.add("font-ready");
+
+    // フォントが揃ってから演出開始
+    initializeIntro();
 
 });

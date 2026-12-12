@@ -1133,6 +1133,8 @@ body.wac-intro #disclaimer-button {
 
 @media (max-width: 600px) {
 
+    /* 通常時のWACロゴ */
+
     #wac-header {
         top: 14px;
         left: 16px;
@@ -1142,9 +1144,13 @@ body.wac-intro #disclaimer-button {
         font-size: 24px;
     }
 
+    /* ナビゲーション */
+
     #tree-navigation {
         margin-top: 65px;
     }
+
+    /* ディスクレーマー */
 
     #disclaimer-button {
         top: 12px;
@@ -1155,15 +1161,29 @@ body.wac-intro #disclaimer-button {
         padding: 24px 18px;
     }
 
+    /* ==============================
+       オープニング中のWACロゴ
+    ============================== */
+
     html.intro-pending #wac-header,
     body.wac-intro #wac-header {
-        transform:
-            translate(-50%, -50%)
-            scale(2.3);
+        top: 43%;
+        left: 50%;
+        transform: translate(-50%, -50%);
     }
 
+    html.intro-pending #wac-logo,
+    body.wac-intro #wac-logo {
+        transform: scale(2.3);
+        transform-origin: center center;
+    }
+
+    /* ==============================
+       サブタイトルの位置
+    ============================== */
+
     #intro-text {
-        top: calc(50% + 55px);
+        top: calc(50% + 85px);
     }
 
 }
@@ -1183,4 +1203,18 @@ body.wac-intro #disclaimer-button {
         transition-duration: 0.01ms;
     }
 
+}
+
+/* ==============================
+   フォント読み込み中はロゴを隠す
+============================== */
+
+html.intro-pending #wac-header {
+    visibility: hidden;
+}
+
+/* フォント読み込み完了後に表示 */
+
+html.intro-pending.font-ready #wac-header {
+    visibility: visible;
 }
