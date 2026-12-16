@@ -73,6 +73,7 @@
         "rhaetoromance.json",
         "occitanoromance.json",
         "iberoromance.json",
+        "latin.json",
         "classical_latin.json",
         "late_latin.json",
         "vulgar_latin.json",
