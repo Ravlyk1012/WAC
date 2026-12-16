@@ -9,7 +9,7 @@
     "script":"ラテン文字",
     "speakers":"死語（文語）",
     "distribution":"ローマ帝国版図",
-    "parent":"latinofaliscan",
+    "parent":"latin",
     "node_type":"language",
     "status":"historical",
     "controversial":false,
