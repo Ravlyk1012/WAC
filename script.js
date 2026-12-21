@@ -667,6 +667,18 @@ function buildLanguageCard(node){
 
 function showCard(node){
 
+    // Google Analytics：言語カード閲覧イベント
+    if (typeof gtag === "function") {
+
+        gtag("event", "language_card_view", {
+            node_key: node.node_key,
+            node_name: node.name,
+            classification: node.classification ?? ""
+        });
+
+    }
+
+
     // カード表示場所を取得
 
     const card =
